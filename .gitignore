@@ -1,5 +1,5 @@
 # Custom stuff
-_output/
+_*/
 **/zz-*
 
 # pixi environments
