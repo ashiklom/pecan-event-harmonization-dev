@@ -14,7 +14,7 @@ harvest <- arrow::open_dataset(harvest_files, format = "parquet") |>
   dplyr::mutate(
     site_id = as.integer(site_id),
     date = as.Date(date),
-    harvest_member_id = "harvest_ensemble_001"
+    event_member_id = "harvest_ensemble_001"
   ) |>
   dplyr::arrange(.data$site_id) |>
   arrow::write_parquet(
@@ -27,7 +27,7 @@ planting <- arrow::open_dataset(planting_files, format = "parquet") |>
   dplyr::mutate(
     site_id = as.integer(site_id),
     date = as.Date(date),
-    planting_member_id = "planting_ensemble_001"
+    event_member_id = "planting_ensemble_001"
   ) |>
   dplyr::rename(
     crop_code = "code",
@@ -60,12 +60,12 @@ tillage <- arrow::open_dataset(tillage_files, format = "parquet") |>
   dplyr::mutate(
     site_id = as.integer(site_id),
     tillage_eff_0to1 = pct_to_tillage(ndti_pct_change),
-    tillage_member_id = "tillage_ensemble_001",
+    event_member_id = "tillage_ensemble_001",
     date = as.Date(.data$OGMn_date)
   ) |>
   dplyr::select(
     "site_id",
-    "tillage_member_id",
+    "event_member_id",
     "date",
     "tillage_eff_0to1"
   ) |>

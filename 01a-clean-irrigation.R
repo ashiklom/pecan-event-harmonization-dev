@@ -8,18 +8,28 @@ dir.create(outdir, showWarnings = FALSE, recursive = TRUE)
 dbdir <- file.path(Sys.getenv("TMPDIR", "/tmp"), "temp.duckdb")
 conn <- DBI::dbConnect(duckdb::duckdb(dbdir = dbdir))
 
+# Cast ensemble ID to an enum to accelerate and reduce the memory pressure of
+# the sort.
+DBI::dbExecute(conn, glue::glue("
+  CREATE OR REPLACE TYPE ens_id_enum AS ENUM (
+    SELECT DISTINCT ens_id FROM read_parquet('{irr_path}')
+  )
+  "
+))
+
+# Now, sort and write the (partitioned) parquet output
 DBI::dbExecute(conn, glue::glue("
   COPY (
     SELECT
-      CAST (parcel_id AS INTEGER) as site_id,
-      ens_id AS irrigation_member_id,
+      CAST (parcel_id AS INTEGER) AS site_id,
+      CAST (ens_id AS ens_id_enum) AS event_member_id,
       date,
-      amount_mm,
+      CAST (amount_mm AS DECIMAL(6, 2)) AS amount_mm,
       method
     FROM read_parquet('{irr_path}')
-    ORDER BY site_id, event_member_id, date
+    ORDER BY event_member_id, site_id, date
   ) TO
   '{outdir}/irrigation.parquet' 
-  (FORMAT PARQUET, COMPRESSION ZSTD, OVERWRITE)
+  (FORMAT PARQUET, COMPRESSION ZSTD, OVERWRITE, PARTITION_BY (event_member_id))
   "
 ))
