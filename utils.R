@@ -96,16 +96,6 @@ parquet2json <- function(
     event_types <- ALL_EVENT_TYPES
   }
   conn <- DBI::dbConnect(duckdb::duckdb())
-  duckdb::duckdb_register(conn, "ensemble", events_ensemble_manifest)
-  ensemble_tbl <- dplyr::tbl(conn, "ensemble")
-  if (!is.null(site_ids)) {
-    duckdb::duckdb_register(
-      conn,
-      "sites",
-      dplyr::tibble(site_id = site_ids)
-    )
-    sites_tbl <- dplyr::tbl(conn, "sites")
-  }
   for (event_type in event_types) {
     message("Processing ", event_type)
     fname <- event_paths[[event_type]] %||% file.path(
@@ -125,31 +115,31 @@ parquet2json <- function(
         next
       }
     }
-    duckdb::duckdb_register_arrow(conn, event_type, arrow::open_dataset(fname))
-    dat <- dplyr::tbl(conn, event_type)
+    dat <- dplyr::tbl(
+      conn,
+      dplyr::sql(glue::glue("SELECT * FROM read_parquet('{fname}')"))
+    )
     if (!is.null(site_ids)) {
       dat <- dat |>
-        dplyr::semi_join(sites_tbl, by = "site_id")
+        dplyr::filter(.data$site_id %in% .env$site_ids)
     }
     if (!is.null(start_date)) {
       dat <- dat |>
-        dplyr::filter(.data$date >= !!start_date)
+        dplyr::filter(.data$date >= .env$start_date)
     }
     if (!is.null(end_date)) {
       dat <- dat |>
-        dplyr::filter(.data$date >= !!end_date)
+        dplyr::filter(.data$date >= .env$end_date)
     }
+    pick_ensembles <- unique(events_ensemble_manifest[[event_type]])
     dlocal <- dat |>
-      dplyr::semi_join(
-        ensemble_tbl,
-        by = c("event_member_id" = event_type)
-      ) |>
+      dplyr::filter(.data$event_member_id %in% .env$pick_ensembles) |>
       dplyr::collect() |>
       dplyr::as_tibble()
     dnested <- dlocal |>
       dplyr::mutate(
-        pecan_events_version = !!pecan_events_version,
-        event_type = !!event_type,
+        pecan_events_version = .env$pecan_events_version,
+        event_type = .env$event_type,
         date = strftime(date, "%Y-%m-%d"),
         site_id = as.character(.data$site_id)
       ) |>
