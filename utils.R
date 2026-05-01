@@ -40,7 +40,10 @@ generate_events_manifest <- function(
     ensemble_id = ensemble_ids,
     json_path = output_json_paths
   )
+  conn <- DBI::dbConnect(duckdb::duckdb())
+  on.exit(DBI::dbDisconnect(conn))
   for (event_type in event_types) {
+    message("Processing ", event_type)
     fname <- event_paths[[event_type]] %||% file.path(
       parquet_dir,
       sprintf("%s.parquet", event_type)
@@ -58,10 +61,11 @@ generate_events_manifest <- function(
         next
       }
     }
-    dat <- arrow::open_dataset(fname)
-    all_ensemble_ids <- dat |>
-      dplyr::distinct(.data$event_member_id) |>
-      dplyr::pull(as_vector = TRUE)
+    # fname <- "_output/irrigation.parquet"
+    all_ensemble_ids <- DBI::dbGetQuery(conn, glue::glue("
+      SELECT DISTINCT event_member_id FROM read_parquet('{fname}')
+      "
+    ))[["event_member_id"]]
     if (n_ensembles == length(all_ensemble_ids)) {
       pick_ensembles <- all_ensemble_ids
     } else {
@@ -91,6 +95,17 @@ parquet2json <- function(
   if (!explicit_event_types) {
     event_types <- ALL_EVENT_TYPES
   }
+  conn <- DBI::dbConnect(duckdb::duckdb())
+  duckdb::duckdb_register(conn, "ensemble", events_ensemble_manifest)
+  ensemble_tbl <- dplyr::tbl(conn, "ensemble")
+  if (!is.null(site_ids)) {
+    duckdb::duckdb_register(
+      conn,
+      "sites",
+      dplyr::tibble(site_id = site_ids)
+    )
+    sites_tbl <- dplyr::tbl(conn, "sites")
+  }
   for (event_type in event_types) {
     message("Processing ", event_type)
     fname <- event_paths[[event_type]] %||% file.path(
@@ -110,30 +125,33 @@ parquet2json <- function(
         next
       }
     }
-    dat <- arrow::open_dataset(fname)
+    duckdb::duckdb_register_arrow(conn, event_type, arrow::open_dataset(fname))
+    dat <- dplyr::tbl(conn, event_type)
     if (!is.null(site_ids)) {
       dat <- dat |>
-        dplyr::filter(.data$site_id %in% .env$site_ids)
+        dplyr::semi_join(sites_tbl, by = "site_id")
     }
     if (!is.null(start_date)) {
       dat <- dat |>
-        dplyr::filter(.data$date >= .env$start_date)
+        dplyr::filter(.data$date >= !!start_date)
     }
     if (!is.null(end_date)) {
       dat <- dat |>
-        dplyr::filter(.data$date >= .env$end_date)
+        dplyr::filter(.data$date >= !!end_date)
     }
-    pick_ensembles <- unique(events_ensemble_manifest[[event_type]])
     dlocal <- dat |>
-      dplyr::filter(.data$event_member_id %in% .env$pick_ensembles) |>
+      dplyr::semi_join(
+        ensemble_tbl,
+        by = c("event_member_id" = event_type)
+      ) |>
       dplyr::collect() |>
       dplyr::as_tibble()
     dnested <- dlocal |>
       dplyr::mutate(
-        pecan_events_version = .env$pecan_events_version,
-        event_type = .env$event_type,
+        pecan_events_version = !!pecan_events_version,
+        event_type = !!event_type,
         date = strftime(date, "%Y-%m-%d"),
-        site_id = as.character(site_id)
+        site_id = as.character(.data$site_id)
       ) |>
       tidyr::nest(.key = "events", .by = c(
         "pecan_events_version",
