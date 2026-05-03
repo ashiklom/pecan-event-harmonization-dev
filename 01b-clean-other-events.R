@@ -95,6 +95,6 @@ leafoff <- phenology |>
     event_member_id = "phenology_ensemble_001"
   ) |>
   arrow::write_parquet(
-    file.path(outdir, "leafon.parquet"),
+    file.path(outdir, "leafoff.parquet"),
     compression = "ZSTD"
   )

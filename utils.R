@@ -11,6 +11,49 @@ ALL_EVENT_TYPES <- c(
 )
 # nolint end
 
+get_event_ensemble_ids <- function(
+  parquet_dir,
+  event_types = NULL,
+  event_paths = NULL
+) {
+  explicit_event_types <- !is.null(event_types)
+  if (!explicit_event_types) {
+    event_types <- ALL_EVENT_TYPES
+  }
+  conn <- DBI::dbConnect(duckdb::duckdb())
+  on.exit(DBI::dbDisconnect(conn))
+  results <- list()
+  for (event_type in event_types) {
+    fname <- event_paths[[event_type]] %||% file.path(
+      parquet_dir,
+      sprintf("%s.parquet", event_type)
+    )
+    if (!file.exists(fname)) {
+      # If we explicitly request events, fail if we can't find them.
+      if (explicit_event_types) {
+        stop(
+          "Event type ", shQuote(event_type), " requested but ",
+          shQuote(fname), " not found."
+        )
+      } else {
+        # ...but if we just request all events implicitly, it's OK if some
+        # events are missing.
+        next
+      }
+    }
+    ads <- arrow::open_dataset(fname)
+    if (!("event_member_id" %in% names(ads))) {
+      results[[event_type]] <- 0
+      next
+    }
+    results[[event_type]] <- DBI::dbGetQuery(conn, glue::glue("
+      SELECT DISTINCT event_member_id FROM read_parquet('{fname}')
+      "
+    ))[["event_member_id"]]
+  }
+  results
+}
+
 generate_events_manifest <- function(
   parquet_dir,
   n_ensembles,
