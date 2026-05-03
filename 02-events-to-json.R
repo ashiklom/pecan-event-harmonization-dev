@@ -22,7 +22,7 @@ events_files <- parquet2json(
   site_ids = site_ids
 )
 
-schema_file <- "/projectnb/dietzelab/ccmmf/usr/ashiklom/pecan/develop/modules/data.land/inst/events_schema_v0.1.1.json"
+schema_file <- "/projectnb/dietzelab/ccmmf/usr/ashiklom/pecan/develop/modules/data.land/inst/events_schema_v0.1.2.json"
 for (path in events_files[["json_path"]]) {
   message("validating ", path)
   jsonvalidate::json_validate(path, schema_file, engine = "ajv", verbose = TRUE, error = TRUE)

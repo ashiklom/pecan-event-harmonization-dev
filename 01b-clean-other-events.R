@@ -3,7 +3,7 @@
 events_dir <- "/projectnb/dietzelab/ccmmf/management/event_files"
 harvest_files <- list.files(events_dir, "harvest_statewide_.*.parquet", full.names = TRUE)
 planting_files <- list.files(events_dir, "planting_statewide_.*.parquet", full.names = TRUE)
-# phenology_files <- list.files(events_dir, "phenology_statewide_.*.parquet", full.names = TRUE)
+phenology_files <- list.files(events_dir, "phenology_statewide_.*.parquet", full.names = TRUE)
 tillage_files <- list.files(events_dir, "tillage_statewide_.*.parquet", full.names = TRUE)
 
 outdir <- "_output"
@@ -71,5 +71,30 @@ tillage <- arrow::open_dataset(tillage_files, format = "parquet") |>
   ) |>
   arrow::write_parquet(
     file.path(outdir, "tillage.parquet"),
+    compression = "ZSTD"
+  )
+
+message("Writing phenology output")
+phenology <- arrow::open_dataset(phenology_files, format = "parquet")
+leafon <- phenology |>
+  dplyr::select("site_id", date = "leafonday") |>
+  dplyr::mutate(
+    site_id = as.integer(.data$site_id),
+    date = as.Date(.data$date),
+    event_member_id = "phenology_ensemble_001"
+  ) |>
+  arrow::write_parquet(
+    file.path(outdir, "leafon.parquet"),
+    compression = "ZSTD"
+  )
+leafoff <- phenology |>
+  dplyr::select("site_id", date = "leafoffday") |>
+  dplyr::mutate(
+    site_id = as.integer(.data$site_id),
+    date = as.Date(.data$date),
+    event_member_id = "phenology_ensemble_001"
+  ) |>
+  arrow::write_parquet(
+    file.path(outdir, "leafon.parquet"),
     compression = "ZSTD"
   )

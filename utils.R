@@ -6,7 +6,8 @@ ALL_EVENT_TYPES <- c(
   "planting",
   "harvest",
   "tillage",
-  "phenology"
+  "leafon",
+  "leafoff"
 )
 # nolint end
 
@@ -86,7 +87,7 @@ parquet2json <- function(
   end_date = NULL,
   event_paths = NULL,
   event_types = NULL,
-  pecan_events_version = "0.1.1"
+  pecan_events_version = "0.1.2"
 ) {
   all_events_list <- list()
   explicit_event_types <- !is.null(event_types)
