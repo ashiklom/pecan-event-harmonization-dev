@@ -7,6 +7,8 @@ dir.create(event_prefix, showWarnings = FALSE, recursive = TRUE)
 parquet_dir <- "_output"
 n_ensembles <- 20
 site_ids <- c(0, 1, 10, 100, 1000, 100005)
+# site_ids <- seq(1, 100)
+# site_ids <- seq(1, 500)
 
 events_ensemble_manifest <- generate_events_manifest(
   parquet_dir,

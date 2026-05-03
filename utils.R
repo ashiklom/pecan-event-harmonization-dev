@@ -43,7 +43,6 @@ generate_events_manifest <- function(
   conn <- DBI::dbConnect(duckdb::duckdb())
   on.exit(DBI::dbDisconnect(conn))
   for (event_type in event_types) {
-    message("Processing ", event_type)
     fname <- event_paths[[event_type]] %||% file.path(
       parquet_dir,
       sprintf("%s.parquet", event_type)
@@ -61,7 +60,6 @@ generate_events_manifest <- function(
         next
       }
     }
-    # fname <- "_output/irrigation.parquet"
     all_ensemble_ids <- DBI::dbGetQuery(conn, glue::glue("
       SELECT DISTINCT event_member_id FROM read_parquet('{fname}')
       "
@@ -97,7 +95,6 @@ parquet2json <- function(
   }
   conn <- DBI::dbConnect(duckdb::duckdb())
   for (event_type in event_types) {
-    message("Processing ", event_type)
     fname <- event_paths[[event_type]] %||% file.path(
       parquet_dir,
       sprintf("%s.parquet", event_type)
@@ -176,11 +173,16 @@ parquet2json <- function(
       .key = "event_data",
       .by = c("ensemble_id", "json_path")
     )
-  for (irow in seq_len(nrow(combined_events))) {
+  message("Writing event files")
+  nevent <- nrow(combined_events)
+  pb <- utils::txtProgressBar(1, nevent)
+  for (irow in seq_len(nevent)) {
     drow <- combined_events[irow, ]
     event_data <- drow[["event_data"]][[1]]
     outfile <- drow[["json_path"]]
     jsonlite::write_json(event_data, outfile, pretty = TRUE, auto_unbox = TRUE)
+    utils::setTxtProgressBar(pb, irow)
   }
+  close(pb)
   combined_events
 }
