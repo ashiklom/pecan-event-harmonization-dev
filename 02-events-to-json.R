@@ -9,7 +9,7 @@ site_ids <- c(0, 1, 10, 100, 1000, 100005)
 # site_ids <- seq(1, 100)
 # site_ids <- seq(1, 500)
 
-ens_ids <- get_event_ensemble_ids(parquet_dir)
+ens_ids <- get_event_ensemble_ids(parquet_dir = parquet_dir)
 
 events_ensemble_manifest <- dplyr::as_tibble(ens_ids) |>
   dplyr::mutate(
@@ -21,9 +21,9 @@ events_ensemble_manifest <- dplyr::as_tibble(ens_ids) |>
   ) |>
   dplyr::relocate("ensemble_id", "json_path")
 
-events_files <- parquet2json(
-  parquet_dir,
-  events_ensemble_manifest,
+events_files <- event_parquet_to_json(
+  parquet_dir = parquet_dir,
+  events_ensemble_manifest = events_ensemble_manifest,
   site_ids = site_ids
 )
 
