@@ -9,6 +9,8 @@ ALL_EVENT_TYPES <- c(
   "leafon",
   "leafoff"
 )
+
+NO_EVENT_ENSEMBLE <- "_NO_EVENT_ENSEMBLE"
 # nolint end
 
 get_event_ensemble_ids <- function(
@@ -43,13 +45,15 @@ get_event_ensemble_ids <- function(
     }
     ads <- arrow::open_dataset(fname)
     if (!("event_member_id" %in% names(ads))) {
-      results[[event_type]] <- NA_character_
+      results[[event_type]] <- NO_EVENT_ENSEMBLE
       next
     }
-    results[[event_type]] <- DBI::dbGetQuery(conn, glue::glue("
-      SELECT DISTINCT event_member_id FROM read_parquet('{fname}')
-      "
-    ))[["event_member_id"]]
+    results[[event_type]] <- glue::glue(
+      "SELECT DISTINCT event_member_id FROM read_parquet('{fname}')"
+    ) |>
+      dplyr::sql() |>
+      dplyr::tbl(src = conn) |>
+      dplyr::pull("event_member_id")
   }
   results
 }
@@ -105,11 +109,13 @@ parquet2json <- function(
         dplyr::filter(.data$date >= .env$end_date)
     }
     pick_ensembles <- unique(events_ensemble_manifest[[event_type]])
-    if (!all(is.na(pick_ensembles))) {
-      if (any(is.na(pick_ensembles))) {
+    is_no_ens <- pick_ensembles == NO_EVENT_ENSEMBLE
+    if (!all(is_no_ens)) {
+      if (any(is_no_ens)) {
         stop(
-          "For event ", shQuote(event_type),
-          ", cannot mix `NA` and non-`NA` event ensemble IDs."
+          "In ", shQuote(event_type),
+          ": Cannot mix ", NO_EVENT_ENSEMBLE,
+          " with actual ensemble members."
         )
       }
       dat <- dat |>
@@ -135,7 +141,7 @@ parquet2json <- function(
       )
     if (!("event_member_id" %in% colnames(dnested))) {
       dnested <- dnested |>
-        dplyr::mutate(event_member_id = NA_character_)
+        dplyr::mutate(event_member_id = NO_EVENT_ENSEMBLE)
     }
     manifest_join <- events_ensemble_manifest |>
       dplyr::select(dplyr::all_of(c(
