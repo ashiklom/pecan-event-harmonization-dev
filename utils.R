@@ -43,7 +43,7 @@ get_event_ensemble_ids <- function(
     }
     ads <- arrow::open_dataset(fname)
     if (!("event_member_id" %in% names(ads))) {
-      results[[event_type]] <- 0
+      results[[event_type]] <- NA_character_
       next
     }
     results[[event_type]] <- DBI::dbGetQuery(conn, glue::glue("
@@ -52,74 +52,6 @@ get_event_ensemble_ids <- function(
     ))[["event_member_id"]]
   }
   results
-}
-
-generate_events_manifest <- function(
-  parquet_dir,
-  n_ensembles,
-  ensemble_ids = NULL,
-  ensemble_id_prefix = "ens_",
-  output_json_paths = NULL,
-  output_prefix = NULL,
-  event_types = NULL,
-  event_paths = NULL
-) {
-  if (!is.null(ensemble_ids)) {
-    if (!missing(n_ensembles)) {
-      stop("Cannot pass `n_ensembles` and `ensemble_ids` together.")
-    }
-    n_ensembles <- length(ensemble_ids)
-  } else {
-    ensemble_ids <- paste0(ensemble_id_prefix, seq_len(n_ensembles))
-  }
-  output_json_paths <- output_json_paths %||%
-    paste0(output_prefix, "events_", ensemble_ids, ".json")
-  stopifnot(length(output_json_paths) == length(ensemble_ids))
-
-  explicit_event_types <- !is.null(event_types)
-  if (!explicit_event_types) {
-    event_types <- ALL_EVENT_TYPES
-  }
-  result <- dplyr::tibble(
-    ensemble_id = ensemble_ids,
-    json_path = output_json_paths
-  )
-  conn <- DBI::dbConnect(duckdb::duckdb())
-  on.exit(DBI::dbDisconnect(conn))
-  for (event_type in event_types) {
-    fname <- event_paths[[event_type]] %||% file.path(
-      parquet_dir,
-      sprintf("%s.parquet", event_type)
-    )
-    if (!file.exists(fname)) {
-      # If we explicitly request events, fail if we can't find them.
-      if (explicit_event_types) {
-        stop(
-          "Event type ", shQuote(event_type), " requested but ",
-          shQuote(fname), " not found."
-        )
-      } else {
-        # ...but if we just request all events implicitly, it's OK if some
-        # events are missing.
-        next
-      }
-    }
-    all_ensemble_ids <- DBI::dbGetQuery(conn, glue::glue("
-      SELECT DISTINCT event_member_id FROM read_parquet('{fname}')
-      "
-    ))[["event_member_id"]]
-    if (n_ensembles == length(all_ensemble_ids)) {
-      pick_ensembles <- all_ensemble_ids
-    } else {
-      pick_ensembles <- sample(
-        all_ensemble_ids,
-        n_ensembles,
-        replace = n_ensembles > length(all_ensemble_ids)
-      )
-    }
-    result[[event_type]] <- pick_ensembles
-  }
-  result
 }
 
 parquet2json <- function(
