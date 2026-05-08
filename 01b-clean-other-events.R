@@ -13,8 +13,7 @@ message("Writing harvest output")
 harvest <- arrow::open_dataset(harvest_files, format = "parquet") |>
   dplyr::mutate(
     site_id = as.integer(site_id),
-    date = as.Date(date),
-    event_member_id = "harvest_ensemble_001"
+    date = as.Date(date)
   ) |>
   dplyr::arrange(.data$site_id) |>
   arrow::write_parquet(
@@ -26,8 +25,7 @@ message("Writing planting output")
 planting <- arrow::open_dataset(planting_files, format = "parquet") |>
   dplyr::mutate(
     site_id = as.integer(site_id),
-    date = as.Date(date),
-    event_member_id = "planting_ensemble_001"
+    date = as.Date(date)
   ) |>
   dplyr::rename(
     crop_code = "code",
@@ -60,12 +58,10 @@ tillage <- arrow::open_dataset(tillage_files, format = "parquet") |>
   dplyr::mutate(
     site_id = as.integer(site_id),
     tillage_eff_0to1 = pct_to_tillage(ndti_pct_change),
-    event_member_id = "tillage_ensemble_001",
     date = as.Date(.data$OGMn_date)
   ) |>
   dplyr::select(
     "site_id",
-    "event_member_id",
     "date",
     "tillage_eff_0to1"
   ) |>
@@ -80,8 +76,7 @@ leafon <- phenology |>
   dplyr::select("site_id", date = "leafonday") |>
   dplyr::mutate(
     site_id = as.integer(.data$site_id),
-    date = as.Date(.data$date),
-    event_member_id = "phenology_ensemble_001"
+    date = as.Date(.data$date)
   ) |>
   arrow::write_parquet(
     file.path(outdir, "leafon.parquet"),
@@ -91,8 +86,7 @@ leafoff <- phenology |>
   dplyr::select("site_id", date = "leafoffday") |>
   dplyr::mutate(
     site_id = as.integer(.data$site_id),
-    date = as.Date(.data$date),
-    event_member_id = "phenology_ensemble_001"
+    date = as.Date(.data$date)
   ) |>
   arrow::write_parquet(
     file.path(outdir, "leafoff.parquet"),

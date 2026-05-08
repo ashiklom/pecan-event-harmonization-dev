@@ -105,25 +105,38 @@ parquet2json <- function(
         dplyr::filter(.data$date >= .env$end_date)
     }
     pick_ensembles <- unique(events_ensemble_manifest[[event_type]])
+    if (!all(is.na(pick_ensembles))) {
+      if (any(is.na(pick_ensembles))) {
+        stop(
+          "For event ", shQuote(event_type),
+          ", cannot mix `NA` and non-`NA` event ensemble IDs."
+        )
+      }
+      dat <- dat |>
+        dplyr::filter(.data$event_member_id %in% .env$pick_ensembles)
+    }
     dlocal <- dat |>
-      dplyr::filter(.data$event_member_id %in% .env$pick_ensembles) |>
       dplyr::collect() |>
       dplyr::as_tibble()
     dnested <- dlocal |>
       dplyr::mutate(
         pecan_events_version = .env$pecan_events_version,
         event_type = .env$event_type,
-        date = strftime(date, "%Y-%m-%d"),
+        date = strftime(.data$date, "%Y-%m-%d"),
         site_id = as.character(.data$site_id)
       ) |>
-      tidyr::nest(.key = "events", .by = c(
+      tidyr::nest(.key = "events", .by = dplyr::any_of(c(
         "pecan_events_version",
         "site_id",
         "event_member_id"
-      )) |>
+      ))) |>
       dplyr::mutate(
-        events = purrr::map(events, purrr::transpose)
+        events = purrr::map(.data$events, purrr::transpose)
       )
+    if (!("event_member_id" %in% colnames(dnested))) {
+      dnested <- dnested |>
+        dplyr::mutate(event_member_id = NA_character_)
+    }
     manifest_join <- events_ensemble_manifest |>
       dplyr::select(dplyr::all_of(c(
         "ensemble_id",
